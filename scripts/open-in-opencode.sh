@@ -20,6 +20,6 @@ OSA
 [[ -d "$dir" ]] || { echo "No folder selected"; exit 1; }
 dir=$(cd "$dir" && pwd)
 
-enc=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=""))' "$dir")
+enc=$(jq -rn --arg d "$dir" '$d|@uri')
 open -b ai.opencode.desktop.dev "opencode://open-project?directory=$enc"
 echo "OpenCode Dev: $(basename "$dir")"
