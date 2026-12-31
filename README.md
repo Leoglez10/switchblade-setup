@@ -1,36 +1,95 @@
+<div align="center">
+
 # Switchblade setup
 
-Hotkeys, mini apps and scripts for [Switchblade](https://github.com/anomalyco/switchblade) on macOS.
+**Mis atajos, miniapps y scripts para [Switchblade](https://github.com/anomalyco/switchblade) en macOS, con un instalador para llevarlos a otra Mac.**
 
-| Hotkey | Action |
+<img src="docs/path-copied.png" alt="Aviso flotante que aparece al copiar rutas con Option C" width="300">
+
+</div>
+
+## Atajos
+
+| Atajo | Acción |
 |---|---|
-| `⌃⌥←` `⌃⌥→` `⌃⌥↑` `⌃⌥↓` | Window to the left, right, top or bottom half |
-| `⌃⌥↩` / `⌃⌥C` | Maximize / center the window |
-| `⌥C` | Copy the full path of the Finder selection |
-| `⌥⌘G` / `⌥⌘H` / `⌥⌘O` | Open the Finder folder in Gentle Shell / Herdr / OpenCode Dev |
+| `⌃⌥←` / `⌃⌥→` | Ventana a la mitad izquierda / derecha |
+| `⌃⌥↑` / `⌃⌥↓` | Ventana a la mitad superior / inferior |
+| `⌃⌥↩` | Maximizar la ventana |
+| `⌃⌥C` | Centrar la ventana |
+| `⌥C` | Copiar la ruta completa de lo seleccionado en Finder |
+| `⌥⌘G` | Abrir la carpeta de Finder en Gentle Shell |
+| `⌥⌘H` | Abrir la carpeta de Finder en Herdr |
+| `⌥⌘O` | Abrir la carpeta de Finder en OpenCode Dev |
 
-## Install
+`⌥C` copia una ruta por línea si hay varios elementos seleccionados. Si no hay ninguno, copia la carpeta abierta.
 
-Needs [Blood](https://github.com/anomalyco/blood), Switchblade and the apps above. The Gentle Shell script also uses `jq`, and the OpenCode one uses `python3`.
+## Instalar en otra Mac
 
-1. Quit Switchblade. It must not be running while its settings are replaced.
-2. From this folder, run `blood run install.blood`.
-3. Open Switchblade. Allow Accessibility (to move windows) and, on first use, control of Finder.
+1. Instala [Blood](https://github.com/anomalyco/blood), Switchblade y las apps que abren los atajos: Gentle Shell, Herdr y OpenCode Dev.
+2. Clona el repo:
 
-The current `overrides.tsv` and `glass.tsv` are kept next to the new ones as `.bak-install`. Each install replaces the previous backup.
+   ```sh
+   git clone https://github.com/Leoglez10/switchblade-setup.git
+   cd switchblade-setup
+   ```
 
-## Contents
+3. Cierra Switchblade. El instalador no continúa si está abierto.
+4. Ejecuta el instalador desde esta carpeta:
 
-| Folder | Installed to |
-|---|---|
-| `config/` | `~/.config/switchblade/` |
-| `scripts/` | `~/Development/raycast-scripts/` |
-| `apps/` | Compiled into `~/Applications/` |
+   ```sh
+   blood run install.blood
+   ```
 
-This is a copy: changes made in Switchblade do not reach this repository on their own. To save new hotkeys, from this folder:
+5. Abre Switchblade. macOS pedirá permiso de **Accesibilidad**, para mover ventanas, y de **control de Finder**, para leer la selección.
+
+> [!WARNING]
+> El instalador reemplaza la configuración de Switchblade, las miniapps y los scripts con el mismo nombre. Solo guarda copia de la configuración: `overrides.tsv.bak-install` y `glass.tsv.bak-install`, en `~/.config/switchblade/`. Cada instalación reemplaza la copia anterior.
+
+El instalador se probó en una carpeta temporal y el resultado coincidió con la configuración original. Todavía no se ha probado en otra Mac.
+
+## Guardar cambios
+
+El repo es una copia y **no se actualiza solo**. Después de cambiar un atajo, la apariencia o un script en la Mac, ejecuta desde esta carpeta:
 
 ```sh
-sed "s#$HOME#__HOME__#g" ~/.config/switchblade/overrides.tsv > config/overrides.tsv
+blood run save.blood
+git diff
+git commit -am "feat: update hotkeys"
+git push
 ```
 
-In `overrides.tsv`, a hotkey row is `H`, target, modifiers, macOS key code and label, separated by tabs. Modifiers add up: cmd 1, shift 2, opt 4, ctrl 8.
+Las miniapps van al revés: se edita su código en `apps/` y se vuelve a ejecutar el instalador. Antes de reinstalar, guarda los cambios de la Mac para no perderlos.
+
+## Qué hay en cada carpeta
+
+| En el repo | Se instala en | Contenido |
+|---|---|---|
+| `config/` | `~/.config/switchblade/` | Atajos (`overrides.tsv`) y apariencia (`glass.tsv`) |
+| `scripts/` | `~/Development/raycast-scripts/` | Scripts que abren carpetas en cada app |
+| `apps/` | `~/Applications/` | Código de «Copiar ruta» y de las tres «Abrir en…» |
+
+Las «Abrir en…» también aparecen en el menú **Abrir con** de las carpetas en Finder. Sus scripts siguen en `raycast-scripts` porque nacieron en Raycast. No borres esa carpeta: las miniapps la usan.
+
+## Agregar un atajo
+
+Lo más sencillo es crearlo en Switchblade y ejecutar `save.blood`. Para hacerlo a mano, cierra Switchblade y agrega una fila a `~/.config/switchblade/overrides.tsv`, con las columnas separadas por tabuladores:
+
+| Columna | Ejemplo | Significado |
+|---|---|---|
+| 1 | `H` | Indica que la fila es un atajo |
+| 2 | `cmd:window_left_half` | Comando de Switchblade, o `app:` y la ruta de una app |
+| 3 | `12` | Suma de modificadores: `⌘` 1, `⇧` 2, `⌥` 4, `⌃` 8 |
+| 4 | `123` | Código de tecla de macOS |
+| 5 | `⌃⌥←` | Texto que muestra Switchblade |
+
+Este formato se dedujo de Switchblade 0.1.16 y se comprobó en la 0.1.23. Puede cambiar en otra versión.
+
+## Si algo falla
+
+| Problema | Solución |
+|---|---|
+| El atajo no mueve la ventana | Activa Switchblade en **Ajustes del Sistema → Privacidad y seguridad → Accesibilidad** |
+| `⌥C` no copia nada | Permite que «Copiar ruta» controle Finder en **Privacidad y seguridad → Automatización** |
+| `⌥C` copia otra ruta | Siempre usa la selección de Finder, aunque estés en otra app |
+| Un atajo hace otra cosa | Revisa que Raycast u otra app no tenga asignada la misma combinación |
+| «Close Switchblade first» | Cierra Switchblade por completo y repite la instalación |
