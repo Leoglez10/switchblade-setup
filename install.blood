@@ -1,0 +1,100 @@
+// Installs the Switchblade setup from this repository into $HOME.
+// Usage, from the repository root with Switchblade closed: blood run install.blood
+
+fn exec(program: str, args: Vec<str>) needs { std.sys.Process } fails { std.sys.IoError, std.sys.Nonzero } {
+  let cmd = std.sys.command(program)
+  for a in args {
+    std.sys.arg(mut cmd, a)
+  }
+  let _ = std.sys.Process.run(cmd)?
+}
+
+/// Copies `path` to `path.bak-install` when it exists, so a reinstall never loses local hotkeys.
+fn backup(path: str) needs { std.sys.Process, std.sys.Fs } fails { std.sys.IoError, std.sys.Nonzero } {
+  if std.sys.Fs.exists(path)? {
+    exec("/bin/cp", ["-p", path.clone(), "$path.bak-install"])?
+  }
+}
+
+/// Edits the bundle, then signs it again: changing it breaks the signature osacompile made.
+fn finish(app: str, id: str) needs { std.sys.Process } fails { std.sys.IoError, std.sys.Nonzero } {
+  let plist = "$app/Contents/Info.plist"
+  exec("/usr/bin/plutil", ["-replace", "LSUIElement", "-bool", "true", plist.clone()])?
+  exec("/usr/bin/plutil", ["-replace", "CFBundleIdentifier", "-string", id.clone(), plist])?
+  exec("/usr/bin/codesign", ["--force", "--deep", "-s", "-", app.clone()])?
+}
+
+fn open_with(home: str, name: str, script: str, id: str) needs { std.sys.Process, std.sys.Fs } fails { std.sys.IoError, std.sys.Nonzero, std.Malformed } {
+  let app = "$home/Applications/$name.app"
+  let source = std.sys.Fs.read_text("apps/open-with.applescript")?.replace("__SCRIPT__", "$home/Development/raycast-scripts/$script")
+  exec("/usr/bin/osacompile", ["-o", app.clone(), "-e", source])?
+  let types = std.sys.Fs.read_text("apps/open-with-types.json")?
+  exec("/usr/bin/plutil", ["-replace", "CFBundleDocumentTypes", "-json", types, "$app/Contents/Info.plist"])?
+  finish(app, id)?
+}
+
+fn install(home: str) needs { std.sys.Process, std.sys.Fs } fails { std.sys.IoError, std.sys.Nonzero, std.Malformed } {
+  let config = "$home/.config/switchblade"
+  let scripts = "$home/Development/raycast-scripts"
+  exec("/bin/mkdir", ["-p", config.clone(), scripts.clone(), "$home/Applications"])?
+
+  for s in ["gentle-workspace.sh", "herdr-nuevo-space.sh", "open-in-opencode.sh"] {
+    exec("/usr/bin/install", ["-m", "755", "scripts/$s", "$scripts/$s"])?
+  }
+
+  open_with(home, "Abrir en Gentle Shell", "gentle-workspace.sh", "local.leo.open-in-gentle-shell")?
+  open_with(home, "Abrir en Herdr", "herdr-nuevo-space.sh", "local.leo.open-in-herdr")?
+  open_with(home, "Abrir en OpenCode Dev", "open-in-opencode.sh", "local.leo.open-in-opencode")?
+
+  let copy = "$home/Applications/Copiar ruta.app"
+  exec("/usr/bin/osacompile", ["-o", copy.clone(), "apps/copy-path.applescript"])?
+  exec("/usr/bin/osacompile", ["-o", "$copy/Contents/Resources/hud.scpt", "apps/copy-path-hud.applescript"])?
+  finish(copy, "local.copiar-ruta")?
+
+  // Last, so a failed build leaves the current hotkeys alone.
+  let overrides = std.sys.Fs.read_text("config/overrides.tsv")?.replace("__HOME__", home)
+  backup("$config/overrides.tsv")?
+  backup("$config/glass.tsv")?
+  std.sys.write_text("$config/overrides.tsv", overrides)?
+  exec("/usr/bin/install", ["-m", "600", "config/glass.tsv", "$config/glass.tsv"])?
+  exec("/bin/chmod", ["600", "$config/overrides.tsv"])?
+}
+
+fn running() -> bool needs { std.sys.Process } {
+  // Switchblade rewrites its settings on exit, which would undo the install.
+  exec("/usr/bin/pgrep", ["-x", "switchblade"]) catch {
+    std.sys.Nonzero { .. } => { return false }
+    std.sys.IoError { .. } => { return true }
+  }
+  true
+}
+
+pub fn main() -> u8 {
+  provide { std.sys.Host } {
+    let home = std.sys.Env.var("HOME") ?? ""
+    if home.is_empty() {
+      std.sys.Stdio.eprintln("HOME is not set")
+      return 1
+    }
+    if running() {
+      std.sys.Stdio.eprintln("Close Switchblade first, then run this again.")
+      return 1
+    }
+    install(home) catch {
+      std.sys.Nonzero { output } => {
+        std.sys.Stdio.eprintln("Install failed: ${output.stderr}")
+        return 1
+      }
+      std.sys.IoError { .. } => {
+        std.sys.Stdio.eprintln("Install failed: cannot read or write a file. Run this from the repository root.")
+        return 1
+      }
+      std.Malformed { .. } => {
+        std.sys.Stdio.eprintln("Install failed: a source file is not valid UTF-8.")
+        return 1
+      }
+    }
+    std.sys.Stdio.eprintln("Installed. Open Switchblade to load the hotkeys.")
+    0
+  }
+}
