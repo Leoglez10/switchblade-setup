@@ -93,3 +93,7 @@ Este formato se dedujo de Switchblade 0.1.16 y se comprobó en la 0.1.23. Puede 
 | `⌥C` copia otra ruta | Siempre usa la selección de Finder, aunque estés en otra app |
 | Un atajo hace otra cosa | Revisa que Raycast u otra app no tenga asignada la misma combinación |
 | «Close Switchblade first» | Cierra Switchblade por completo y repite la instalación |
+
+## Licencia
+
+[MIT](LICENSE)
